@@ -1,0 +1,11 @@
+[
+  { "id": 1, "name": "Food", "depth": 0 },
+  { "id": 2, "name": "Cooked", "depth": 1 },
+  { "id": 3, "name": "Rice dishes", "depth": 2 },
+  { "id": 4, "name": "Curries", "depth": 2 },
+  { "id": 5, "name": "Roti & bread", "depth": 2 },
+  { "id": 6, "name": "Snacks", "depth": 1 },
+  { "id": 7, "name": "Bakery", "depth": 1 },
+  { "id": 8, "name": "Drinks", "depth": 1 },
+  { "id": 9, "name": "Fruits & raw", "depth": 1 }
+]
