@@ -1,0 +1,8 @@
+build_*
+*.o
+*.out
+*.bin
+*.log
+*.idx
+*.huf
+data/
