@@ -15,43 +15,54 @@ void EventLog::close() {
 bool EventLog::open(const std::string& path) {
     close();
 
-    std::ifstream check(path, std::ios::in | std::ios::binary | std::ios::ate);
-    if (!check.is_open() || check.tellg() == 0) {
-        check.close();
-        // Brand-new log file: write the 16-byte FSHR header once.
-        std::ofstream init(path, std::ios::out | std::ios::binary | std::ios::trunc);
-        if (!init.is_open()) return false;
-        uint8_t header[fs_bin::HEADER_SIZE];
-        fs_bin::build_header(header, EVENT_RECORD_SIZE, 0);
-        init.write(reinterpret_cast<const char*>(header), fs_bin::HEADER_SIZE);
-        init.flush();
-        if (!init) return false;
-        init.close();
+    // Check if the log file already exists and already has a header.
+    std::ifstream check(path, std::ios::binary | std::ios::ate);
+    bool needs_header = false;
+
+    if (!check.is_open()) {
+        needs_header = true;
     } else {
-        // Existing log: verify header without ever modifying it.
-        if (check.tellg() < static_cast<std::streamoff>(fs_bin::HEADER_SIZE)) {
-            return false;
-        }
-        uint8_t header[fs_bin::HEADER_SIZE];
-        check.seekg(0, std::ios::beg);
-        check.read(reinterpret_cast<char*>(header), fs_bin::HEADER_SIZE);
-        uint32_t unused_count = 0;
-        if (!check || !fs_bin::check_header(header, EVENT_RECORD_SIZE, unused_count)) {
-            return false;
+        long long file_len = check.tellg();
+        if (file_len == 0) {
+            needs_header = true;
+        } else if (file_len < HEADER_SIZE) {
+            return false; // Corrupted file
+        } else {
+            uint8_t header[HEADER_SIZE];
+            check.seekg(0, std::ios::beg);
+            check.read((char*)header, HEADER_SIZE);
+            uint32_t unused_count = 0;
+            if (!check || !check_header(header, EVENT_RECORD_SIZE, unused_count)) {
+                return false;
+            }
         }
         check.close();
     }
 
-    // Open strictly in append mode: never overwrites previous records.
+    // Write the 16-byte header once if this is a brand-new log.
+    if (needs_header) {
+        std::ofstream init(path, std::ios::out | std::ios::binary | std::ios::trunc);
+        if (!init.is_open()) return false;
+
+        uint8_t header[HEADER_SIZE];
+        build_header(header, EVENT_RECORD_SIZE, 0);
+        init.write((const char*)header, HEADER_SIZE);
+        init.flush();
+        if (!init) return false;
+        init.close();
+    }
+
+    // Open in append mode so old log records can NEVER be overwritten.
     file_.open(path, std::ios::out | std::ios::app | std::ios::binary);
     return file_.is_open();
 }
 
 bool EventLog::append(const EventRecord& evt) {
     if (!file_.is_open()) return false;
+
     uint8_t buf[EVENT_RECORD_SIZE];
     serialize_event(evt, buf);
-    file_.write(reinterpret_cast<const char*>(buf), EVENT_RECORD_SIZE);
+    file_.write((const char*)buf, EVENT_RECORD_SIZE);
     file_.flush();
-    return static_cast<bool>(file_);
+    return (bool)file_;
 }
